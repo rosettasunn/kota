@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 APP="build/Kota.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/"
-cp Resources/* "$APP/Contents/Resources/"
+/usr/bin/ditto Resources "$APP/Contents/Resources"
 xcrun --sdk macosx swiftc -target arm64-apple-macos26.0 -swift-version 5 -O -o "$APP/Contents/MacOS/Kota" Core.swift TokenUsage.swift App.swift Launch.swift
 /usr/bin/codesign --force --sign - "$APP"
 /usr/bin/codesign --verify --strict "$APP"

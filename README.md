@@ -2,7 +2,7 @@
 
 A native macOS menu bar for AI quotas and local token usage. Six quota bars stay in view; today's and this month's tokens expand into provider and model totals.
 
-[中文说明](docs/README.zh-CN.md)
+[中文说明](docs/README.zh-CN.md) · [中文界面预览](docs/kota-preview.zh-CN.png)
 
 ![Kota menu showing demo quotas and local token totals](docs/kota-preview.png)
 
@@ -28,11 +28,11 @@ cd kota
 open build/Kota.app
 ```
 
-The script builds an ad hoc signed local app and runs quota and token tests. This is not a Developer ID-signed or notarized binary. Build from source on your own Mac; do not disable Gatekeeper. Select the two-bar icon in the menu bar to open Kota. Choose “预览” for sample data without CLI configuration.
+The script builds an ad hoc signed local app and runs quota and token tests. This is not a Developer ID-signed or notarized binary. Build from source on your own Mac; do not disable Gatekeeper. Select the two-bar icon in the menu bar to open Kota. Use the “中文 / EN” control at the bottom of the panel to change the interface language; the setting is remembered. Select “Demo” for sample data without CLI configuration.
 
 For optional Claude quota setup, follow [the Claude Code guide](docs/README.zh-CN.md#claude-code-额度可选配置). Kota does not edit other tools' settings. It has no telemetry or background polling; the configured Codex and agy CLIs may contact their own services on refresh. Kota reads local token metadata, stores only derived counts and quota snapshots, and never sends prompts, reads browser cookies, or retains transcript text. See [Privacy](docs/PRIVACY.md).
 
-The code does not assume that Antigravity and Gemini web limits are interchangeable. Kota is independent and is not affiliated with any provider. The current interface is in Simplified Chinese. This public build uses neutral provider marks; third-party logos are not included.
+The code does not assume that Antigravity and Gemini web limits are interchangeable. Kota is independent and is not affiliated with any provider. Provider marks identify the corresponding data sources; they do not imply sponsorship or endorsement.
 
 ## Development
 
@@ -40,4 +40,4 @@ The code does not assume that Antigravity and Gemini web limits are interchangea
 
 ## License
 
-[MIT](LICENSE). Third-party product names identify their respective services.
+Kota’s original code and artwork are [MIT-licensed](LICENSE). The third-party provider marks are not covered by that license; see [brand asset notices](docs/BRAND-ASSETS.md).

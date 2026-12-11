@@ -58,11 +58,17 @@ final class Meter: ObservableObject {
 struct Panel: View {
     @ObservedObject var m: Meter
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @AppStorage("Kota.language") private var storedLanguage = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh-Hans" : "en"
+    private let previewLanguage: String?
+    private var chinese: Bool { (previewLanguage ?? storedLanguage) == "zh-Hans" }
+    private var locale: Locale { Locale(identifier:chinese ? "zh_Hans" : "en") }
+    private func l(_ zh: String,_ en: String) -> String { chinese ? zh : en }
     @State var detail: Vendor?
     @State var guide = false
     @State var showTokens: Bool
-    init(m: Meter, initialTokens: Bool = false) {
+    init(m: Meter, initialTokens: Bool = false, previewLanguage: String? = nil) {
         self.m = m
+        self.previewLanguage = previewLanguage
         _showTokens = State(initialValue:initialTokens)
     }
     let col: CGFloat = 124
@@ -73,9 +79,9 @@ struct Panel: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             HStack(spacing: spacing) {
-                Text("账户").frame(width: account,alignment:.leading)
-                Text("5 小时").frame(width: col,alignment:.leading)
-                Text("每周").frame(width: col,alignment:.leading)
+                Text(l("账户","Source")).frame(width: account,alignment:.leading)
+                Text(l("5 小时","5 hours")).frame(width: col,alignment:.leading)
+                Text(l("每周","Weekly")).frame(width: col,alignment:.leading)
             }.font(.system(size:10, weight:.medium)).foregroundStyle(.secondary)
             .padding(.bottom,8).accessibilityHidden(true)
             ForEach(Vendor.allCases) { v in
@@ -94,6 +100,7 @@ struct Panel: View {
         // A nested glass shape would paint a second, differently rounded edge.
         .padding(.horizontal, 17)
         .padding(.vertical, 15)
+        .environment(\.locale,locale)
         .fixedSize(horizontal:true,vertical:true)
         .onAppear { m.refresh() }
     }
@@ -101,15 +108,15 @@ struct Panel: View {
         HStack(spacing:10) {
             VStack(alignment:.leading,spacing:3) {
                 Text("Kota").font(.system(size:19,weight:.semibold))
-                Text(m.demo ? "示例数据 · 不代表账户" : "订阅余量 · 本机 Token")
+                Text(m.demo ? l("示例数据 · 不代表账户","Sample data · not your account") : l("订阅余量 · 本机 Token","Subscription quotas · local tokens"))
                     .font(.system(size:10)).foregroundStyle(.secondary)
             }
             Spacer(minLength:0)
-            if m.busy { ProgressView().controlSize(.small).scaleEffect(0.72).accessibilityLabel("正在刷新") }
+            if m.busy { ProgressView().controlSize(.small).scaleEffect(0.72).accessibilityLabel(l("正在刷新","Refreshing")) }
             Button { m.refresh(force:true) } label: {
                 Image(systemName:"arrow.clockwise").frame(width:29,height:27)
             }.buttonStyle(.plain).background(.primary.opacity(0.06),in:Capsule())
-             .disabled(m.busy || m.demo).accessibilityLabel("刷新用量").help("刷新用量")
+             .disabled(m.busy || m.demo).accessibilityLabel(l("刷新用量","Refresh usage")).help(l("刷新用量","Refresh usage"))
         }.padding(.bottom,17)
     }
     func row(_ v: Vendor) -> some View {
@@ -130,9 +137,9 @@ struct Panel: View {
                     }
                     Spacer(minLength:0)
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain).frame(width:account,alignment:.leading).help(v.source + "详情")
-            quota(q?.short, q?.time, name:"5 小时")
-            quota(q?.week, q?.time, name:"每周")
+            }.buttonStyle(.plain).frame(width:account,alignment:.leading).help(l(v.source + " 详情",v.source + " details"))
+            quota(q?.short, q?.time, name:l("5 小时","5 hours"))
+            quota(q?.week, q?.time, name:l("每周","Weekly"))
         }
     }
     func quota(_ band: Band?, _ time: Date?, name: String) -> some View {
@@ -155,38 +162,38 @@ struct Panel: View {
                     .font(.system(size:10,weight:.regular,design:.monospaced)).foregroundStyle(.secondary)
                     .frame(width:32,alignment:.trailing)
             }
-            Text(expired ? "已到重置时间" : (band?.reset.map(resetLabel) ?? (band == nil ? "未提供" : "重置时间未提供")) + (stale ? " · 旧" : ""))
+            Text(expired ? l("已到重置时间","Reset due") : (band?.reset.map(resetLabel) ?? (band == nil ? l("未提供","Unavailable") : l("重置时间未提供","Reset time unavailable"))) + (stale ? l(" · 旧"," · stale") : ""))
                 .lineLimit(1).font(.system(size:9)).foregroundStyle(.secondary)
         }.frame(width:col)
          .accessibilityElement(children:.ignore)
-         .accessibilityLabel("\(name)剩余额度")
-         .accessibilityValue(value.map { "\(Int($0.rounded()))%\((stale ? "，旧数据" : ""))" } ?? "未提供")
-         .help(band?.reset?.formatted(date:.complete,time:.shortened) ?? "重置时间未提供")
+         .accessibilityLabel(l("\(name)剩余额度","\(name) remaining quota"))
+         .accessibilityValue(value.map { "\(Int($0.rounded()))%" + (stale ? l("，旧数据",", stale data") : "") } ?? l("未提供","Unavailable"))
+         .help(band?.reset?.formatted(.dateTime.year().month(.wide).day().hour().minute().locale(locale)) ?? l("重置时间未提供","Reset time unavailable"))
     }
     func resetLabel(_ reset: Date) -> String {
-        if Calendar.current.isDateInToday(reset) { return "今天 " + reset.formatted(.dateTime.hour().minute()) }
-        return reset.formatted(.dateTime.month(.defaultDigits).day().hour().minute())
+        if Calendar.current.isDateInToday(reset) { return l("今天 ","Today ") + reset.formatted(.dateTime.hour().minute().locale(locale)) }
+        return reset.formatted(.dateTime.month(.defaultDigits).day().hour().minute().locale(locale))
     }
     func details(_ v: Vendor) -> some View {
         let h = m.history(v)
         let q = m.reading(v)
         return VStack(alignment:.leading,spacing:7) {
             HStack {
-                Text(q?.scope ?? v.source).font(.system(size:11,weight:.semibold)).lineLimit(1)
+                Text(nonUI(q?.scope ?? v.source)).font(.system(size:11,weight:.semibold)).lineLimit(1)
                 Spacer()
-                if let q { Text("额度快照 " + q.time.formatted(.dateTime.month(.defaultDigits).day().hour().minute())).font(.system(size:9)).foregroundStyle(.secondary) }
+                if let q { Text(l("额度快照 ","Snapshot ") + q.time.formatted(.dateTime.month(.defaultDigits).day().hour().minute().locale(locale))).font(.system(size:9)).foregroundStyle(.secondary) }
             }
-            if let note = m.notes[v], !m.demo { Text(note).font(.system(size:10)).foregroundStyle(.secondary) }
+            if let note = m.notes[v], !m.demo { Text(nonUI(note)).font(.system(size:10)).foregroundStyle(.secondary) }
             if let h, h.totals.count == 7 {
                 Chart(Array(h.totals.enumerated()),id:\.offset) { x in
-                    BarMark(x:.value("日期",x.offset),y:.value("Token",x.element))
+                    BarMark(x:.value(l("日期","Date"),x.offset),y:.value("Token",x.element))
                         .foregroundStyle(Color.accentColor.opacity(x.offset == 6 ? 0.85 : 0.45))
                         .cornerRadius(2)
                 }.chartLegend(.hidden).chartXAxis(.hidden).chartYAxis(.hidden).frame(height:35)
-                 .accessibilityLabel("过去七天本机 Token")
-                Text((h.partial ? "部分日志 · " : "") + "7 日本机 Token · " + h.totals.reduce(0,+).formatted())
+                 .accessibilityLabel(l("过去七天本机 Token","Local tokens in the past 7 days"))
+                Text((h.partial ? l("部分日志 · ","Partial logs · ") : "") + l("7 日本机 Token · ","7-day local tokens · ") + format(h.totals.reduce(0,+)))
                     .font(.system(size:10)).foregroundStyle(.secondary)
-            } else { Text(v == .agy ? "Antigravity 暂无可用的账户 Token 总数" : "本机暂无可统计的 Token 记录").font(.system(size:10)).foregroundStyle(.secondary) }
+            } else { Text(v == .agy ? l("Antigravity 暂无可用的账户 Token 总数","Antigravity token totals are not collected") : l("本机暂无可统计的 Token 记录","No local token records")).font(.system(size:10)).foregroundStyle(.secondary) }
         }.padding(.leading,31).padding(.trailing,2)
     }
     var tokenSummary: some View {
@@ -201,22 +208,22 @@ struct Panel: View {
             HStack(spacing:10) {
                 VStack(alignment:.leading,spacing:3) {
                     HStack(spacing:6) {
-                        Text("Token").font(.system(size:11,weight:.semibold))
+                        Text(l("Token","Tokens")).font(.system(size:11,weight:.semibold))
                         Image(systemName:showTokens ? "chevron.up" : "chevron.down").font(.system(size:8,weight:.semibold)).foregroundStyle(.secondary)
                     }
-                    Text(m.demo ? "示例汇总" : (valid.isEmpty ? "未采集" : (partial ? "本机 · 部分统计" : "本机已记录")))
+                    Text(m.demo ? l("示例汇总","Sample totals") : (valid.isEmpty ? l("未采集","Not collected") : (partial ? l("本机 · 部分统计","Local · partial coverage") : l("本机已记录","Recorded locally"))))
                         .font(.system(size:9)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength:0)
-                tokenMetric("今日", day)
-                tokenMetric("本月", month)
+                tokenMetric(l("今日","Today"), day)
+                tokenMetric(l("本月","This month"), month)
             }.contentShape(Rectangle())
-        }.buttonStyle(.plain).help(showTokens ? "收起模型明细" : "展开各家及各模型明细")
+        }.buttonStyle(.plain).help(showTokens ? l("收起模型明细","Hide model breakdown") : l("展开各家及各模型明细","Show provider and model breakdown"))
     }
     func tokenMetric(_ label: String, _ number: Int?) -> some View {
         VStack(alignment:.trailing,spacing:3) {
             Text(label).font(.system(size:9)).foregroundStyle(.secondary)
-            Text(number?.formatted() ?? "—").font(.system(size:12,weight:.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+            Text(number.map(format) ?? "—").font(.system(size:12,weight:.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
         }.frame(width:110,alignment:.trailing)
     }
     var tokenDetails: some View {
@@ -247,12 +254,12 @@ struct Panel: View {
                 if let pair {
                     tokenValues(today ? pair.0.today : nil, pair.0.month)
                 } else {
-                    Text(v == .agy ? "模型 Token 未采集" : "未采集").font(.system(size:10)).foregroundStyle(.secondary)
+                    Text(v == .agy ? l("模型 Token 未采集","Model tokens not collected") : l("未采集","Not collected")).font(.system(size:10)).foregroundStyle(.secondary)
                 }
             }
             ForEach(entries,id:\.key) { entry in
                 HStack(spacing:5) {
-                    Text(modelTitle(entry.key)).lineLimit(1).help(entry.key).foregroundStyle(.secondary)
+                    Text(entry.key == "未归因" ? l("未归因","Unattributed") : modelTitle(entry.key)).lineLimit(1).help(entry.key).foregroundStyle(.secondary)
                     Spacer(minLength:0)
                     tokenValues(today ? entry.value.today : nil, entry.value.month)
                 }.font(.system(size:10)).padding(.leading,8)
@@ -261,28 +268,76 @@ struct Panel: View {
     }
     func tokenValues(_ day: Int?, _ month: Int) -> some View {
         HStack(spacing:10) {
-            Text(day?.formatted() ?? "—").frame(width:104,alignment:.trailing)
-            Text(month.formatted()).frame(width:110,alignment:.trailing)
+            Text(day.map(format) ?? "—").frame(width:104,alignment:.trailing)
+            Text(format(month)).frame(width:110,alignment:.trailing)
         }.font(.system(size:10)).monospacedDigit().foregroundStyle(.secondary)
+    }
+    private func format(_ n: Int) -> String { n.formatted(.number.locale(locale)) }
+    private func nonUI(_ s: String) -> String {
+        guard !chinese else { return s }
+        let english = [
+            "Codex 订阅额度":"Codex subscription quota",
+            "Claude Code 状态栏快照":"Claude Code status-line snapshot",
+            "无法创建临时目录":"Could not create a temporary directory",
+            "无法读取 CLI 输出":"Could not read CLI output",
+            "CLI 输出过大":"CLI output exceeded the size limit",
+            "Codex 接口初始化失败":"Could not initialize Codex",
+            "Codex 额度不可读，请检查登录":"Could not read Codex quota. Check sign-in.",
+            "Codex 未返回可识别的额度":"Codex returned no supported quota",
+            "接入 Claude Code 状态栏后更新":"Connect the Claude Code status line to show quotas",
+            "agy 未返回可识别的 Gemini 额度":"agy returned no supported Gemini quota"
+        ]
+        if let message = english[s] { return message }
+        for cli in ["codex","agy"] {
+            switch s {
+            case "未找到 " + cli: return "\(cli) not found"
+            case "无法启动 " + cli: return "Could not start \(cli)"
+            case cli + " 暂不可读": return "\(cli) is unavailable"
+            case cli + " 未返回用量": return "\(cli) did not return usage"
+            case cli + " 查询超时": return "\(cli) timed out"
+            default: continue
+            }
+        }
+        return s
+    }
+    var languageChoice: some View {
+        HStack(spacing:2) {
+            languageButton("中文", id:"zh-Hans")
+            languageButton("EN", id:"en")
+        }.padding(2).background(.primary.opacity(0.07),in:Capsule())
+    }
+    func languageButton(_ label: String,id: String) -> some View {
+        let selected = (previewLanguage ?? storedLanguage) == id
+        return Button {
+            storedLanguage = id
+        } label: {
+            Text(label).font(.system(size:9,weight:selected ? .semibold : .regular))
+                .foregroundStyle(selected ? .primary : .secondary)
+                .padding(.horizontal,5).frame(height:18)
+                .background(.primary.opacity(selected ? 0.10 : 0),in:Capsule())
+        }.accessibilityLabel(id == "en" ? "English" : "简体中文")
+            .accessibilityAddTraits(selected ? .isSelected : [])
     }
     var footer: some View {
         HStack(spacing:10) {
-            Text(m.demo ? "预览模式" : m.checked.map { "检查于 " + $0.formatted(date:.omitted,time:.shortened) } ?? "本地快照")
+            Text(m.demo ? l("预览模式","Demo mode") : m.checked.map { l("检查于 ","Checked ") + $0.formatted(.dateTime.hour().minute().locale(locale)) } ?? l("本地快照","Local snapshot"))
                 .font(.system(size:10)).foregroundStyle(.secondary)
             Spacer()
-            Button(m.demo ? "退出预览" : "预览") { m.demo.toggle(); if !m.demo { m.refresh() } }
-            Button(guide ? "收起" : "数据来源") {
+            Button(m.demo ? l("退出预览","Exit demo") : l("预览","Demo")) { m.demo.toggle(); if !m.demo { m.refresh() } }
+            Button(guide ? l("收起","Hide sources") : l("数据来源","Sources")) {
                 withAnimation(reduceMotion ? nil : .smooth(duration:0.2)) { guide.toggle() }
             }
-            Button { NSApplication.shared.terminate(nil) } label: { Image(systemName:"power").accessibilityLabel("退出应用") }.help("退出应用")
+            languageChoice
+            Button { NSApplication.shared.terminate(nil) } label: { Image(systemName:"power").accessibilityLabel(l("退出应用","Quit Kota")) }.help(l("退出应用","Quit Kota"))
         }.font(.system(size:10,weight:.medium)).buttonStyle(.plain)
     }
     var instructions: some View {
         VStack(alignment:.leading,spacing:5) {
-            Text("额度来自各工具，不等于网页端所有限额。Token 仅统计本机可读日志。")
-            Text("Codex 使用已登录的官方 CLI；Claude 使用可选状态栏快照。")
-            Text("Gemini 读取 Antigravity 的 Gemini Models 配额池。")
+            Text(l("额度来自各工具，不等于网页端所有限额。Token 仅统计本机可读日志。","Quotas are tool-specific, not all web quotas. Tokens are from supported local logs."))
+            Text(l("Codex 使用已登录的官方 CLI；Claude 使用可选状态栏快照。","Codex uses its signed-in CLI. Claude uses optional status-line snapshots."))
+            Text(l("Gemini 读取 Antigravity 的 Gemini Models 配额池。","Gemini shows the Antigravity Gemini Models pool."))
         }.font(.system(size:10)).foregroundStyle(.secondary)
+            .frame(maxWidth:account + col*2 + spacing*2,alignment:.leading)
     }
 }
 struct QuotaApp: App {
@@ -291,7 +346,7 @@ struct QuotaApp: App {
         MenuBarExtra {
             Panel(m:meter)
         } label: {
-            Image(nsImage: KotaAssets.meter).accessibilityLabel("Kota · AI 用量")
+            Image(nsImage: KotaAssets.meter).accessibilityLabel("Kota")
         }.menuBarExtraStyle(.window)
     }
 }
@@ -303,6 +358,14 @@ enum KotaAssets {
     static func read(_ name: String) -> NSImage? {
         Bundle.main.url(forResource:name, withExtension:"png").flatMap { NSImage(contentsOf:$0) }
     }
+    private static func brandMark(_ name: String) -> NSImage? {
+        Bundle.main.url(forResource:name, withExtension:"png", subdirectory:"BrandMarks")
+            .flatMap { NSImage(contentsOf:$0) }
+    }
+    static let chatLight = brandMark("ChatGPT-light")
+    static let chatDark = brandMark("ChatGPT-dark")
+    static let claude = brandMark("Claude-spark")
+    static let gemini = brandMark("Gemini-spark")
     static let meter: NSImage = {
         let image = read("KotaMeter") ?? NSImage(systemSymbolName:"line.2.horizontal", accessibilityDescription:nil)!
         image.size = NSSize(width:18,height:18)
@@ -311,12 +374,21 @@ enum KotaAssets {
     }()
 }
 struct ProviderMark: View {
+    @Environment(\.colorScheme) var appearance
     let vendor: Vendor
     var body: some View {
-        Text(String(vendor.title.prefix(1)))
-            .font(.system(size:10,weight:.semibold,design:.rounded))
-            .foregroundStyle(.primary.opacity(0.76))
-            .frame(width:18,height:18)
-            .background(.primary.opacity(0.07),in:RoundedRectangle(cornerRadius:5))
+        let brand: NSImage? = switch vendor {
+        case .codex: appearance == .dark ? KotaAssets.chatDark : KotaAssets.chatLight
+        case .claude: KotaAssets.claude
+        case .agy: KotaAssets.gemini
+        }
+        if let brand {
+            Image(nsImage:brand).renderingMode(.original).resizable()
+                .aspectRatio(contentMode:.fit).frame(width:18,height:18)
+        } else {
+            Text(String(vendor.title.prefix(1)))
+                .font(.system(size:10,weight:.semibold,design:.rounded))
+                .foregroundStyle(.primary.opacity(0.76)).frame(width:18,height:18)
+        }
     }
 }

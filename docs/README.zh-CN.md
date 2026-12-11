@@ -2,7 +2,7 @@
 
 Kota 是原生 macOS 菜单栏工具。首屏显示 Codex、Claude Code、Antigravity 的 5 小时和每周余量；点底部可展开今日、本月 Token 以及分模型统计。
 
-在 Apple 芯片、macOS 26+、安装 Xcode 26+ 的 Mac 上运行 `./build.sh`，然后打开 `build/Kota.app`。首次可以点面板里的「预览」看模拟数据。本地构建签名仅用于本机，未公证。不会设置开机启动。
+在 Apple 芯片、macOS 26+、安装 Xcode 26+ 的 Mac 上运行 `./build.sh`，然后打开 `build/Kota.app`。点弹窗底部「中文 / EN」立即切换，Kota 会记住选择。首次可以点「预览」看模拟数据。本地构建签名仅用于本机，未公证。不会设置开机启动。
 
 - Codex 使用已登录的官方 CLI 读取额度，Token 取自本机日志。
 - Claude Code 没配置状态栏时不会显示额度；没有可统计的本机记录时 Token 显示「未采集」。

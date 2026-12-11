@@ -17,7 +17,7 @@ struct Launch {
             let m = Meter()
             m.demo = true
             for (scheme, name, base) in [(ColorScheme.light, "light", Color(red:0.955,green:0.965,blue:0.975)), (.dark, "dark", Color(red:0.104,green:0.122,blue:0.147))] {
-                let plate = Panel(m:m, initialTokens:CommandLine.arguments.contains("--expanded"))
+                let plate = Panel(m:m, initialTokens:CommandLine.arguments.contains("--expanded"), previewLanguage:CommandLine.arguments.contains("--english") ? "en" : "zh-Hans")
                     .background(base,in:RoundedRectangle(cornerRadius:24))
                     .padding(15).environment(\.colorScheme,scheme)
                 let render = ImageRenderer(content:plate)
@@ -27,6 +27,9 @@ struct Launch {
                 try! rep.representation(using:.png, properties:[:])!.write(to:dir.appendingPathComponent("Kota-panel-"+name+".png"))
             }
         } else if CommandLine.arguments.contains("--self-test") {
+            if Bundle.main.resourceURL.map({ FileManager.default.fileExists(atPath:$0.appendingPathComponent("BrandMarks").path) }) == true {
+                precondition(KotaAssets.chatLight != nil && KotaAssets.chatDark != nil && KotaAssets.claude != nil && KotaAssets.gemini != nil)
+            }
             precondition(KotaAssets.meter.isTemplate && Bundle.main.url(forResource:"Kota",withExtension:"icns") != nil)
 
             selfTest()
