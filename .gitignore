@@ -1,0 +1,11 @@
+.DS_Store
+/build/
+/artwork/
+*.app/
+*.xcresult/
+*.zip
+*.dmg
+*.jsonl
+*.log
+.env
+.env.*

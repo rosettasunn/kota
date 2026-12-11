@@ -1,0 +1,43 @@
+# Kota
+
+A native macOS menu bar for AI quotas and local token usage. Six quota bars stay in view; today's and this month's tokens expand into provider and model totals.
+
+[中文说明](docs/README.zh-CN.md)
+
+![Kota menu showing demo quotas and local token totals](docs/kota-preview.png)
+
+## What it reads
+
+| Source | Quota | Tokens |
+| --- | --- | --- |
+| Codex | Available 5-hour and weekly windows from signed-in Codex CLI | Local session events, grouped by recorded model ID |
+| Claude Code | Optional official status-line snapshot | Local assistant logs when available |
+| Antigravity | The Gemini Models pool from the signed-in agy CLI | Not collected |
+| Gemini web and mobile | Not collected | Not collected |
+
+Quota bars represent **remaining subscription usage**, not tokens or billing. Token totals cover **only locally recorded usage**, with today and calendar month based on the computer's local date and time. A dash or “未采集” means no data, not zero. The preview mode is synthetic.
+
+## Build
+
+Requirements: Apple silicon, macOS 26+, Xcode 26+ with the macOS SDK. No third-party runtime or package dependencies.
+
+```sh
+git clone https://github.com/rosettasunn/kota.git
+cd kota
+./build.sh
+open build/Kota.app
+```
+
+The script builds an ad hoc signed local app and runs quota and token tests. This is not a Developer ID-signed or notarized binary. Build from source on your own Mac; do not disable Gatekeeper. Select the two-bar icon in the menu bar to open Kota. Choose “预览” for sample data without CLI configuration.
+
+For optional Claude quota setup, follow [the Claude Code guide](docs/README.zh-CN.md#claude-code-额度可选配置). Kota does not edit other tools' settings. It has no telemetry or background polling; the configured Codex and agy CLIs may contact their own services on refresh. Kota reads local token metadata, stores only derived counts and quota snapshots, and never sends prompts, reads browser cookies, or retains transcript text. See [Privacy](docs/PRIVACY.md).
+
+The code does not assume that Antigravity and Gemini web limits are interchangeable. Kota is independent and is not affiliated with any provider. The current interface is in Simplified Chinese. This public build uses neutral provider marks; third-party logos are not included.
+
+## Development
+
+`App.swift` handles the menu and views; `Core.swift` handles quota adapters and cache; `TokenUsage.swift` normalizes local events. `TokenTests.swift` exercises model changes, duplicate events, month boundaries, and unavailable data. Submit a small change with a synthetic regression test; never attach raw session logs or credentials to an issue.
+
+## License
+
+[MIT](LICENSE). Third-party product names identify their respective services.
