@@ -15,7 +15,7 @@ A native macOS menu bar for AI quotas and local token usage. Six quota bars stay
 | Antigravity | The Gemini Models pool from the signed-in agy CLI | Not collected |
 | Gemini web and mobile | Not collected | Not collected |
 
-Quota bars represent **remaining subscription usage**, not tokens or billing. Token totals cover **only locally recorded usage**, with today and calendar month based on the computer's local date and time. A dash or “未采集” means no data, not zero. The preview mode is synthetic.
+Quota bars represent **remaining subscription usage**, not tokens or billing. Token totals cover **only locally recorded usage**, with today and calendar month based on the computer's local date and time. A dash or “未采集” means no data, not zero. The README screenshots were rendered with synthetic data by a separate developer build.
 
 ## Build
 
@@ -28,7 +28,7 @@ cd kota
 open build/Kota.app
 ```
 
-The script builds an ad hoc signed local app and runs quota and token tests. This is not a Developer ID-signed or notarized binary. Build from source on your own Mac; do not disable Gatekeeper. Select the two-bar icon in the menu bar to open Kota. Use the “中文 / EN” control at the bottom of the panel to change the interface language; the setting is remembered. Select “Demo” for sample data without CLI configuration.
+The script builds an ad hoc signed local app and runs quota and token tests. This is not a Developer ID-signed or notarized binary. Build from source on your own Mac; do not disable Gatekeeper. Select the two-bar icon in the menu bar to open Kota. Use the “中文 / EN” control at the bottom of the panel to change the interface language; the setting is remembered.
 
 For optional Claude quota setup, follow [the Claude Code guide](docs/README.zh-CN.md#claude-code-额度可选配置). Kota does not edit other tools' settings. It has no telemetry or background polling; the configured Codex and agy CLIs may contact their own services on refresh. Kota reads local token metadata, stores only derived counts and quota snapshots, and never sends prompts, reads browser cookies, or retains transcript text. See [Privacy](docs/PRIVACY.md).
 
@@ -36,7 +36,7 @@ The code does not assume that Antigravity and Gemini web limits are interchangea
 
 ## Development
 
-`App.swift` handles the menu and views; `Core.swift` handles quota adapters and cache; `TokenUsage.swift` normalizes local events. `TokenTests.swift` exercises model changes, duplicate events, month boundaries, and unavailable data. Submit a small change with a synthetic regression test; never attach raw session logs or credentials to an issue.
+`App.swift` handles the menu and views; `Core.swift` handles quota adapters and cache; `TokenUsage.swift` normalizes local events. `TokenTests.swift` exercises model changes, duplicate events, month boundaries, and unavailable data. To refresh the README screenshots, run \`./scripts/render-screenshots.sh\`. This creates a separate local screenshot binary; the regular build does not bundle sample data. Submit a small change with a synthetic regression test; never attach raw session logs or credentials to an issue.
 
 ## License
 

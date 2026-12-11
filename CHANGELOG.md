@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- The app shows only available account data. Demo data and screenshot rendering are kept out of the regular build.
+
 ## 0.3.1
 
 - Switch between Simplified Chinese and English in the panel; the choice is remembered.

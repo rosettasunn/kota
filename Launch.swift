@@ -6,12 +6,8 @@ import AppKit
 struct Launch {
     @MainActor static func main() {
         _ = signal(SIGPIPE, SIG_IGN)
-        if CommandLine.arguments.contains("--capture-claude-statusline") {
-            let d = FileHandle.standardInput.readDataToEndOfFile()
-            if d.count <= 262_144, let q = claudeReading(d, now: Date()) {
-                Store.write(q, Store.claude)
-            }
-        } else if let i = CommandLine.arguments.firstIndex(of:"--render-panel"), CommandLine.arguments.count > i+1 {
+        #if KOTA_SCREENSHOT
+        if let i = CommandLine.arguments.firstIndex(of:"--render-panel"), CommandLine.arguments.count > i+1 {
             _ = NSApplication.shared
             let dir = URL(fileURLWithPath:CommandLine.arguments[i+1],isDirectory:true)
             let m = Meter()
@@ -26,6 +22,14 @@ struct Launch {
                 let rep = NSBitmapImageRep(cgImage:cg)
                 try! rep.representation(using:.png, properties:[:])!.write(to:dir.appendingPathComponent("Kota-panel-"+name+".png"))
             }
+            return
+        }
+        #endif
+        if CommandLine.arguments.contains("--capture-claude-statusline") {
+            let d = FileHandle.standardInput.readDataToEndOfFile()
+            if d.count <= 262_144, let q = claudeReading(d, now: Date()) {
+                Store.write(q, Store.claude)
+            }
         } else if CommandLine.arguments.contains("--self-test") {
             if Bundle.main.resourceURL.map({ FileManager.default.fileExists(atPath:$0.appendingPathComponent("BrandMarks").path) }) == true {
                 precondition(KotaAssets.chatLight != nil && KotaAssets.chatDark != nil && KotaAssets.claude != nil && KotaAssets.gemini != nil)
@@ -38,6 +42,9 @@ struct Launch {
                 let r = loadVendor(v)
                 print("\(v.rawValue): fiveHour=\(r.quota?.short != nil) weekly=\(r.quota?.week != nil) localTokens=\(r.history != nil) modelCount=\(r.history?.period?.byModel.count ?? 0) monthReady=\(r.history?.period != nil) hint=\(r.note ?? "ok")")
             }
+        } else if CommandLine.arguments.dropFirst().contains(where: { $0.hasPrefix("--") }) {
+            fputs("Unsupported option.\n", stderr)
+            exit(64)
         } else {
             QuotaApp.main()
         }

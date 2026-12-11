@@ -6,7 +6,11 @@ import Charts
 final class Meter: ObservableObject {
     @Published var state: QuotaState
     @Published var busy = false
-    @Published var demo = false
+    #if KOTA_SCREENSHOT
+    var demo = false
+    #else
+    let demo = false
+    #endif
     @Published var notes: [Vendor:String] = [:]
     @Published var checked: Date?
     init() { state = Store.read(QuotaState.self, Store.cache) ?? QuotaState() }
@@ -29,24 +33,35 @@ final class Meter: ObservableObject {
         }
     }
     func reading(_ v: Vendor) -> Reading? {
-        guard demo else { return state.quota[v] }
-        let now = Date()
-        let sample: [Vendor:(Double, Double, Double, Double)] = [.codex:(28,55,7600,153000), .claude:(84,67,4300,250000), .agy:(38,23,10500,391000)]
-        guard let (a,b,c,d) = sample[v] else { return nil }
-        return Reading(time: now, short: Band(a, now.addingTimeInterval(c)), week: Band(b, now.addingTimeInterval(d)), scope: nil)
+        #if KOTA_SCREENSHOT
+        if demo {
+            let now = Date()
+            let sample: [Vendor:(Double, Double, Double, Double)] = [
+                .codex:(28,55,7600,153000), .claude:(84,67,4300,250000), .agy:(38,23,10500,391000)
+            ]
+            if let (a,b,c,d) = sample[v] {
+                return Reading(time:now, short:Band(a,now.addingTimeInterval(c)),
+                               week:Band(b,now.addingTimeInterval(d)), scope:nil)
+            }
+        }
+        #endif
+        return state.quota[v]
     }
     func history(_ v: Vendor) -> History? {
-        guard demo else { return state.tokens[v] }
-        let x: [Vendor:Int] = [.codex:128_420,.claude:267_300,.agy:64_180]
-        let n = x[v] ?? 0
-        let now = Date(), calendar = Calendar.current
-        let day = calendar.startOfDay(for:now)
-        let month = calendar.dateInterval(of:.month,for:now)!.start
-        let keys = v == .codex ? ["gpt-astra","gpt-sol"] : v == .agy ? ["gemini-neon","gemini-hydrogen"] : ["Claude"]
-        var models: [String:ModelUsage] = [keys[0]:ModelUsage(today:keys.count == 1 ? n : n/3,month:n*4)]
-        if keys.count == 2 { models[keys[1]] = ModelUsage(today:n-n/3,month:n*7) }
-        return History(day:day, totals:[n/4,n/3,n/8,n*2/3,n/2,n*4/5,n], partial:false,
-                       period:TokenPeriod(monthStart:month,byModel:models))
+        #if KOTA_SCREENSHOT
+        if demo {
+            guard v == .codex else { return nil }
+            let now = Date(), calendar = Calendar.current
+            let day = calendar.startOfDay(for:now)
+            let month = calendar.dateInterval(of:.month,for:now)!.start
+            let n = 128_420
+            let models = ["gpt-astra":ModelUsage(today:42_806,month:513_680),
+                          "gpt-sol":ModelUsage(today:85_614,month:898_940)]
+            return History(day:day, totals:[n/4,n/3,n/8,n*2/3,n/2,n*4/5,n], partial:false,
+                           period:TokenPeriod(monthStart:month,byModel:models))
+        }
+        #endif
+        return state.tokens[v]
     }
     func period(_ v: Vendor) -> (TokenPeriod, History)? {
         guard let h = history(v), let p = h.period, let month = Calendar.current.dateInterval(of:.month,for:Date())?.start,
@@ -320,10 +335,9 @@ struct Panel: View {
     }
     var footer: some View {
         HStack(spacing:10) {
-            Text(m.demo ? l("预览模式","Demo mode") : m.checked.map { l("检查于 ","Checked ") + $0.formatted(.dateTime.hour().minute().locale(locale)) } ?? l("本地快照","Local snapshot"))
+            Text(m.demo ? l("示例数据","Sample data") : m.checked.map { l("检查于 ","Checked ") + $0.formatted(.dateTime.hour().minute().locale(locale)) } ?? l("本地快照","Local snapshot"))
                 .font(.system(size:10)).foregroundStyle(.secondary)
             Spacer()
-            Button(m.demo ? l("退出预览","Exit demo") : l("预览","Demo")) { m.demo.toggle(); if !m.demo { m.refresh() } }
             Button(guide ? l("收起","Hide sources") : l("数据来源","Sources")) {
                 withAnimation(reduceMotion ? nil : .smooth(duration:0.2)) { guide.toggle() }
             }
