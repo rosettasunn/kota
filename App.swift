@@ -8,10 +8,12 @@ final class Meter: ObservableObject {
     @Published var busy = false
     #if KOTA_SCREENSHOT
     var demo = false
+    var demoAccounts = false
     #else
     let demo = false
     #endif
     @Published var notes: [Vendor:String] = [:]
+    let extras = ExtraAccounts()
     @Published var checked: Date?
     init() { state = Store.read(QuotaState.self, Store.cache) ?? QuotaState() }
     func refresh(force: Bool = false) {
@@ -35,6 +37,7 @@ final class Meter: ObservableObject {
     func reading(_ v: Vendor) -> Reading? {
         #if KOTA_SCREENSHOT
         if demo {
+            if demoAccounts && v == .claude { return nil }
             let now = Date()
             let sample: [Vendor:(Double, Double, Double, Double)] = [
                 .codex:(28,55,7600,153000), .claude:(84,67,4300,250000), .agy:(38,23,10500,391000)
@@ -70,6 +73,31 @@ final class Meter: ObservableObject {
     }
 }
 
+enum AccountChoice: String, CaseIterable, Identifiable {
+    case codex, claude, agy, go, deepseek
+    var id: Self { self }
+    var cli: Vendor? { Vendor(rawValue:rawValue) }
+    var api: ExtraProvider? { ExtraProvider(rawValue:rawValue) }
+    var title: String {
+        switch self {
+        case .codex: "ChatGPT / Codex"
+        case .claude: "Claude Code"
+        case .agy: "Gemini / Antigravity"
+        case .go: "OpenCode Go"
+        case .deepseek: "DeepSeek API"
+        }
+    }
+    static func pending(cli:Set<Vendor>,api:Set<ExtraProvider>) -> [Self] {
+        allCases.filter { choice in
+            if let v = choice.cli { return !cli.contains(v) }
+            if let p = choice.api { return !api.contains(p) }
+            return false
+        }
+    }
+    static func forCLI(_ v: Vendor) -> Self {
+        switch v { case .codex: .codex; case .claude: .claude; case .agy: .agy }
+    }
+}
 struct Panel: View {
     @ObservedObject var m: Meter
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -80,13 +108,17 @@ struct Panel: View {
     private func l(_ zh: String,_ en: String) -> String { chinese ? zh : en }
     @State var detail: Vendor?
     @State var guide = false
-    @State private var showExtras = false
-    @StateObject private var extraAccounts = ExtraAccounts()
+    @State private var showConnections = false
+    @State private var selectedAccount: AccountChoice?
+    @State private var copiedStatusLine = false
+    @ObservedObject private var extraAccounts: ExtraAccounts
     @State var showTokens: Bool
-    init(m: Meter, initialTokens: Bool = false, previewLanguage: String? = nil) {
+    init(m: Meter, initialTokens: Bool = false, previewLanguage: String? = nil, initialConnections: Bool = false) {
         self.m = m
+        self.extraAccounts = m.extras
         self.previewLanguage = previewLanguage
         _showTokens = State(initialValue:initialTokens)
+        _showConnections = State(initialValue:initialConnections)
     }
     let col: CGFloat = 124
     let account: CGFloat = 129
@@ -95,32 +127,143 @@ struct Panel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            HStack(spacing: spacing) {
-                Text(l("账户","Source")).frame(width: account,alignment:.leading)
-                Text(l("5 小时","5 hours")).frame(width: col,alignment:.leading)
-                Text(l("每周","Weekly")).frame(width: col,alignment:.leading)
-            }.font(.system(size:10, weight:.medium)).foregroundStyle(.secondary)
-            .padding(.bottom,8).accessibilityHidden(true)
-            ForEach(Vendor.allCases) { v in
-                Divider().opacity(0.56)
-                row(v).padding(.vertical,11)
-                if detail == v { details(v).padding(.bottom,12).transition(.opacity.combined(with:.move(edge:.top))) }
-            }
+            connectedAccounts
             Divider().opacity(0.56)
             tokenSummary.padding(.vertical,9)
             if showTokens { tokenDetails.padding(.bottom,9) }
             Divider().opacity(0.56)
             footer.padding(.top,10)
             if guide { instructions.padding(.top,9) }
-            if showExtras { ExtraPanel(accounts:extraAccounts,chinese:chinese,locale:locale).padding(.top,5) }
+            if showConnections { connectionPane.padding(.top,9) }
         }
         // MenuBarExtra owns the only material and corner radius.
         // A nested glass shape would paint a second, differently rounded edge.
+        .frame(width:account + col*2 + spacing*2,alignment:.leading)
         .padding(.horizontal, 17)
         .padding(.vertical, 15)
         .environment(\.locale,locale)
         .fixedSize(horizontal:true,vertical:true)
-        .onAppear { m.refresh() }
+        .onAppear { refreshAccounts(force:false) }
+    }
+    private var cliConnected: [Vendor] {
+        Vendor.allCases.filter { v in
+            guard let reading = m.reading(v) else { return false }
+            return reading.short != nil || reading.week != nil
+        }
+    }
+    private var apiConnected: [ExtraProvider] {
+        ExtraProvider.allCases.filter { extraAccounts.connected.contains($0) }
+    }
+    private var addOptions: [AccountChoice] {
+        AccountChoice.pending(cli:Set(cliConnected),api:Set(apiConnected))
+    }
+    private func refreshAccounts(force: Bool) {
+        m.refresh(force:force)
+        guard !m.demo else { return }
+        Task { await extraAccounts.refreshIfDue(force:force) }
+    }
+    var connectedAccounts: some View {
+        VStack(alignment:.leading,spacing:0) {
+            if !cliConnected.isEmpty {
+                HStack(spacing:spacing) {
+                    Text(l("已接入","Connected")).frame(width:account,alignment:.leading)
+                    Text(l("5 小时","5 hours")).frame(width:col,alignment:.leading)
+                    Text(l("每周","Weekly")).frame(width:col,alignment:.leading)
+                }.font(.system(size:10,weight:.medium)).foregroundStyle(.secondary)
+                 .padding(.bottom,8).accessibilityHidden(true)
+            } else if !apiConnected.isEmpty {
+                Text(l("已接入","Connected")).font(.system(size:10,weight:.medium)).foregroundStyle(.secondary).padding(.bottom,8)
+            } else {
+                Text(m.busy ? l("正在检查已登录的服务…","Checking signed-in services…") : l("还没有已接入的账号","No connected accounts yet"))
+                    .font(.system(size:11)).foregroundStyle(.secondary).padding(.vertical,12)
+            }
+            ForEach(cliConnected) { v in
+                Divider().opacity(0.56)
+                row(v).padding(.vertical,11)
+                if detail == v { details(v).padding(.bottom,12).transition(.opacity.combined(with:.move(edge:.top))) }
+            }
+            ForEach(apiConnected) { p in
+                Divider().opacity(0.56)
+                ExtraPanel(accounts:extraAccounts,chinese:chinese,locale:locale,provider:p,setup:false) {
+                    selectedAccount = p == .go ? .go : .deepseek
+                    copiedStatusLine = false
+                    showConnections = true
+                }.padding(.vertical,9)
+            }
+        }
+    }
+    var connectionPane: some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text(l("接入账号","Add account")).font(.system(size:11,weight:.semibold))
+            if addOptions.isEmpty && selectedAccount == nil {
+                Text(l("所有支持的来源均已接入。","All supported sources are connected.")).foregroundStyle(.secondary)
+            }
+            if !addOptions.isEmpty {
+                Grid(alignment:.leading,horizontalSpacing:6,verticalSpacing:5) {
+                    ForEach(Array(stride(from:0,to:addOptions.count,by:2)),id:\.self) { i in
+                        GridRow {
+                            accountButton(addOptions[i])
+                            if i + 1 < addOptions.count { accountButton(addOptions[i+1]) }
+                            else { Color.clear.frame(height:23).accessibilityHidden(true) }
+                        }
+                    }
+                }
+            }
+            if let pick = selectedAccount {
+                if let p = pick.api {
+                    ExtraPanel(accounts:extraAccounts,chinese:chinese,locale:locale,provider:p,setup:true).id(p)
+                } else if let v = pick.cli {
+                    cliSetup(v)
+                }
+            }
+        }.font(.system(size:10)).buttonStyle(.plain)
+        .frame(maxWidth:account + col*2 + spacing*2,alignment:.leading)
+    }
+    func accountButton(_ pick: AccountChoice) -> some View {
+        Button {
+            selectedAccount = pick; copiedStatusLine = false
+        } label: {
+            HStack {
+                Text(pick.title).lineLimit(1)
+                Spacer(minLength:2)
+                Image(systemName:selectedAccount == pick ? "checkmark" : "plus").font(.system(size:8))
+            }.padding(.horizontal,7).frame(maxWidth:.infinity).frame(height:23)
+             .background(.primary.opacity(selectedAccount == pick ? 0.12 : 0.05),in:RoundedRectangle(cornerRadius:6))
+        }
+    }
+    func cliSetup(_ v: Vendor) -> some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text(AccountChoice.forCLI(v).title).font(.system(size:11,weight:.semibold))
+            if cliConnected.contains(v) {
+                Text(l("已接入","Connected")).foregroundStyle(.secondary)
+            } else {
+                switch v {
+                case .codex:
+                    Text(l("在终端运行 codex login，用 ChatGPT 账号登录，然后点「检查接入」。","Run codex login, sign in with ChatGPT, then choose Check connection."))
+                case .agy:
+                    Text(l("在终端启动 agy 并用 Google 账号登录，然后点「检查接入」。","Run agy and sign in with Google, then choose Check connection."))
+                case .claude:
+                    Text(l("Claude Code 通过状态栏回传额度。把配置合并进 Claude Code 用户设置，正常使用一次 Claude 后再检查；已有状态栏请先看官方说明。","Claude Code supplies quota through its status line. Merge the setup into your user settings, use Claude Code once, and then check. If you already have a custom status line, see the guide first."))
+                }
+                HStack(spacing:12) {
+                    Button(m.busy ? l("检查中…","Checking…") : l("检查接入","Check connection")) { refreshAccounts(force:true) }.disabled(m.busy)
+                    if v == .claude {
+                        Button(copiedStatusLine ? l("已复制","Copied") : l("复制配置","Copy setup")) { copyClaudeSetup() }
+                        Link(l("官方说明","Official guide"),destination:URL(string:"https://code.claude.com/docs/en/statusline")!)
+                    }
+                }.fontWeight(.medium)
+                if let note = m.notes[v] { Text(nonUI(note)).foregroundStyle(.secondary) }
+            }
+        }.fixedSize(horizontal:false,vertical:true)
+    }
+    private func copyClaudeSetup() {
+        let path = Bundle.main.executablePath ?? "/Applications/Kota.app/Contents/MacOS/Kota"
+        let command = "'" + path.replacingOccurrences(of:"'",with:"'\\''") + "' --capture-claude-statusline"
+        let data = try? JSONSerialization.data(withJSONObject:["statusLine":["type":"command","command":command]],options:[.prettyPrinted,.sortedKeys,.withoutEscapingSlashes])
+        if let data,let json = String(data:data,encoding:.utf8) {
+            NSPasteboard.general.clearContents()
+            copiedStatusLine = NSPasteboard.general.setString(json,forType:.string)
+        }
     }
     var header: some View {
         HStack(spacing:10) {
@@ -131,7 +274,7 @@ struct Panel: View {
             }
             Spacer(minLength:0)
             if m.busy { ProgressView().controlSize(.small).scaleEffect(0.72).accessibilityLabel(l("正在刷新","Refreshing")) }
-            Button { m.refresh(force:true) } label: {
+            Button { refreshAccounts(force:true) } label: {
                 Image(systemName:"arrow.clockwise").frame(width:29,height:27)
             }.buttonStyle(.plain).background(.primary.opacity(0.06),in:Capsule())
              .disabled(m.busy || m.demo).accessibilityLabel(l("刷新用量","Refresh usage")).help(l("刷新用量","Refresh usage"))
@@ -344,8 +487,9 @@ struct Panel: View {
             Button(guide ? l("收起","Hide sources") : l("数据来源","Sources")) {
                 withAnimation(reduceMotion ? nil : .smooth(duration:0.2)) { guide.toggle() }
             }
-            Button(showExtras ? l("收起接入","Hide APIs") : l("更多接入","More APIs")) {
-                withAnimation(reduceMotion ? nil : .smooth(duration:0.2)) { showExtras.toggle() }
+            Button(showConnections ? l("完成","Done") : l("接入账号","Add account")) {
+                withAnimation(reduceMotion ? nil : .smooth(duration:0.2)) { showConnections.toggle() }
+                selectedAccount = nil; copiedStatusLine = false
             }
             languageChoice
             Button { NSApplication.shared.terminate(nil) } label: { Image(systemName:"power").accessibilityLabel(l("退出应用","Quit Kota")) }.help(l("退出应用","Quit Kota"))

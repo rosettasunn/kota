@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Keep connected providers together; add any supported provider through Add account.
+
 ## 0.4.0
 
 - Add optional OpenCode Go quota and DeepSeek API balance in More APIs.

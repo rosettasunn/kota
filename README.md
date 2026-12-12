@@ -1,6 +1,6 @@
 # Kota
 
-A native macOS menu bar for AI quotas and local token usage. Six quota bars stay in view; today's and this month's tokens expand into provider and model totals.
+A native macOS menu bar for AI quotas and local token usage. Connected providers stay in view; today's and this month's tokens expand into provider and model totals.
 
 [中文说明](docs/README.zh-CN.md) · [中文界面预览](docs/kota-preview.zh-CN.png)
 
@@ -36,9 +36,9 @@ For optional Claude quota setup, follow [the Claude Code guide](docs/README.zh-C
 
 The code does not assume that Antigravity and Gemini web limits are interchangeable. Kota is independent and is not affiliated with any provider. Provider marks identify the corresponding data sources; they do not imply sponsorship or endorsement.
 
-## Optional API connections
+## Add an account
 
-In the panel, open **More APIs** and connect each provider with its own API key. Kota tests the key with the provider’s official read-only endpoint and saves it locally in macOS Keychain. You can disconnect or change the key from the same section. This does not send model prompts or infer token use from money. See [OpenCode Go usage](https://opencode.ai/docs/console/go/#usage) and [DeepSeek balance](https://api-docs.deepseek.com/api/get-user-balance/).
+In the panel, open **Add account** and choose an available provider. Codex and Antigravity use their local sign-in; Claude Code connects through its status-line snapshot. Connect OpenCode Go and DeepSeek with their own API keys. Kota tests the key with the provider’s official read-only endpoint and saves it locally in macOS Keychain. You can disconnect or change the key from the account’s menu. This does not send model prompts or infer token use from money. See [OpenCode Go usage](https://opencode.ai/docs/console/go/#usage) and [DeepSeek balance](https://api-docs.deepseek.com/api/get-user-balance/).
 
 ## Development
 

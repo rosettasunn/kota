@@ -12,8 +12,15 @@ struct Launch {
             let dir = URL(fileURLWithPath:CommandLine.arguments[i+1],isDirectory:true)
             let m = Meter()
             m.demo = true
+            let unified = CommandLine.arguments.contains("--accounts")
+            if unified {
+                m.demoAccounts = true
+                let b = Band(27, Date().addingTimeInterval(8900))!
+                m.extras.connected = [.go]
+                m.extras.readings[.go] = (.go(GoUsage(rolling:b,weekly:b,monthly:b)), Date())
+            }
             for (scheme, name, base) in [(ColorScheme.light, "light", Color(red:0.955,green:0.965,blue:0.975)), (.dark, "dark", Color(red:0.104,green:0.122,blue:0.147))] {
-                let plate = Panel(m:m, initialTokens:CommandLine.arguments.contains("--expanded"), previewLanguage:CommandLine.arguments.contains("--english") ? "en" : "zh-Hans")
+                let plate = Panel(m:m, initialTokens:CommandLine.arguments.contains("--expanded"), previewLanguage:CommandLine.arguments.contains("--english") ? "en" : "zh-Hans",initialConnections:unified)
                     .background(base,in:RoundedRectangle(cornerRadius:24))
                     .padding(15).environment(\.colorScheme,scheme)
                 let render = ImageRenderer(content:plate)
@@ -38,6 +45,10 @@ struct Launch {
 
             selfTest()
             try! ExtraReading.test()
+            precondition(AccountChoice.pending(cli:[],api:[]) == AccountChoice.allCases)
+            precondition(AccountChoice.pending(cli:[.codex,.agy],api:[.go]) == [.claude,.deepseek])
+            precondition(AccountChoice.pending(cli:Set(Vendor.allCases),api:Set(ExtraProvider.allCases)).isEmpty)
+            print("PASS: connected and addable providers are disjoint")
         } else if CommandLine.arguments.contains("--probe") {
             for v in Vendor.allCases {
                 let r = loadVendor(v)

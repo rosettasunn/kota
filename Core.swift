@@ -168,7 +168,7 @@ enum Tools {
             p.waitUntilExit()
         }
         func send(_ s: String) { try? input.fileHandleForWriting.write(contentsOf: Data((s + "\n").utf8)) }
-        if rpc { send(#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"aiquota_macos","title":"Kota","version":"0.4.0"}}}"#) }
+        if rpc { send(#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"aiquota_macos","title":"Kota","version":"0.4.1"}}}"#) }
         var initialized = false
         let deadline = ProcessInfo.processInfo.systemUptime + (name == "agy" ? 22 : 8)
         repeat {

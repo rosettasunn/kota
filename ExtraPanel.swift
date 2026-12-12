@@ -6,6 +6,14 @@ final class ExtraAccounts: ObservableObject {
     @Published var connected:Set<ExtraProvider> = []
     @Published var busy:Set<ExtraProvider> = []
     @Published var issues:[ExtraProvider:ExtraError] = [:]
+    private var checkedAt: Date?
+    func refreshIfDue(force: Bool) async {
+        if !force, let checkedAt, Date().timeIntervalSince(checkedAt) < 300 { return }
+        checkedAt = Date()
+        async let go: Void = refresh(.go)
+        async let ds: Void = refresh(.deepseek)
+        _ = await (go,ds)
+    }
     func refresh(_ p: ExtraProvider) async {
         guard busy.insert(p).inserted else { return }
         defer { busy.remove(p) }
@@ -53,42 +61,44 @@ struct ExtraPanel: View {
     @ObservedObject var accounts: ExtraAccounts
     let chinese: Bool
     let locale: Locale
+    let provider: ExtraProvider
+    let openManagement: (() -> Void)?
+    private let setup: Bool
     @State private var editing: ExtraProvider?
     @State private var key = ""
+    init(accounts:ExtraAccounts,chinese:Bool,locale:Locale,provider:ExtraProvider,setup:Bool,openManagement:(() -> Void)? = nil) {
+        self.accounts = accounts; self.chinese = chinese; self.locale = locale
+        self.provider = provider; self.setup = setup; self.openManagement = openManagement
+        _editing = State(initialValue:setup ? provider : nil)
+    }
     private func l(_ zh: String,_ en: String) -> String { chinese ? zh : en }
 
     var body: some View {
-        VStack(alignment:.leading,spacing:9) {
-            ForEach(ExtraProvider.allCases) { p in
-                if p == .deepseek { Divider().opacity(0.55) }
-                group(p)
-            }
-        }.font(.system(size:10)).padding(.vertical,7).padding(.horizontal,7).buttonStyle(.plain)
-        .task {
-            async let go: Void = accounts.refresh(.go)
-            async let ds: Void = accounts.refresh(.deepseek)
-            _ = await (go,ds)
-        }
+        group(provider).font(.system(size:10)).buttonStyle(.plain)
     }
     func group(_ p: ExtraProvider) -> some View {
         let linked = accounts.connected.contains(p)
         let busy = accounts.busy.contains(p)
         return VStack(alignment:.leading,spacing:6) {
             HStack(spacing:10) {
-                Text(p.title).font(.system(size:11,weight:.semibold))
-                Spacer()
-                if busy { ProgressView().controlSize(.small).scaleEffect(0.65).accessibilityLabel(l("正在查询","Checking")) }
-                if linked && editing != p {
-                    Button { Task { await accounts.refresh(p) } } label: { Image(systemName:"arrow.clockwise") }
-                        .disabled(busy).help(l("刷新","Refresh")).accessibilityLabel(l("刷新","Refresh"))
-                }
-                Button(editing == p ? l("取消","Cancel") : linked ? l("换 Key","Change key") : l("连接","Connect")) {
-                    key = ""; editing = editing == p ? nil : p
-                }.disabled(busy)
-                if linked && editing == p {
-                    Button(l("断开","Disconnect")) {
-                        accounts.disconnect(p); key = ""; editing = nil
-                    }.disabled(busy)
+                if !setup {
+                    Text(p.title).font(.system(size:12,weight:.semibold))
+                    Spacer()
+                    if busy { ProgressView().controlSize(.small).scaleEffect(0.65).accessibilityLabel(l("正在查询","Checking")) }
+                    Button { openManagement?() } label: { Image(systemName:"ellipsis.circle").font(.system(size:12)) }
+                        .help(l("管理账号","Manage account")).accessibilityLabel(l("管理账号","Manage account"))
+                } else {
+                    Text(p.title).font(.system(size:11,weight:.semibold))
+                    Spacer()
+                    if busy { ProgressView().controlSize(.small).scaleEffect(0.65).accessibilityLabel(l("正在查询","Checking")) }
+                    if linked {
+                        Button(editing == p ? l("收起输入","Hide field") : l("换 Key","Change key")) {
+                            key = ""; editing = editing == p ? nil : p
+                        }.disabled(busy)
+                        Button(l("断开","Disconnect")) {
+                            accounts.disconnect(p); key = ""; editing = p
+                        }.disabled(busy)
+                    }
                 }
             }
             if editing == p {
@@ -105,7 +115,7 @@ struct ExtraPanel: View {
                 Text(l("Key 只存于本机钥匙串，只发送给对应官方接口。","The key stays in your Mac Keychain and is sent only to its provider."))
                     .foregroundStyle(.secondary).lineLimit(2)
             }
-            if let (reading,time) = accounts.readings[p] {
+            if !setup, let (reading,time) = accounts.readings[p] {
                 switch reading {
                 case let .go(q):
                     HStack(alignment:.top,spacing:12) {
@@ -128,8 +138,10 @@ struct ExtraPanel: View {
                 }
                 Text(l("查询于 ","Checked ") + time.formatted(.dateTime.hour().minute().locale(locale)))
                     .foregroundStyle(.secondary)
-            } else if editing != p && !busy && accounts.issues[p] == nil {
-                Text(l("未连接","Not connected")).foregroundStyle(.secondary)
+            } else if setup && linked && editing != p && !busy {
+                Text(l("已接入","Connected")).foregroundStyle(.secondary)
+            } else if !setup && !busy && accounts.issues[p] == nil {
+                Text(l("暂无可显示的数据","No current data")).foregroundStyle(.secondary)
             }
             if let issue = accounts.issues[p] { Text(message(issue)).foregroundStyle(.orange) }
         }
