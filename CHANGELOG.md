@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Use the official OpenCode and DeepSeek marks in the connected-account grid.
+
 ## 0.4.2
 
 - Align connected providers in one grid. OpenCode Go has a billing-month detail; DeepSeek shows currency rather than a quota bar.

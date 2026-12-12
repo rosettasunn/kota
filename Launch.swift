@@ -44,6 +44,7 @@ struct Launch {
         } else if CommandLine.arguments.contains("--self-test") {
             if Bundle.main.resourceURL.map({ FileManager.default.fileExists(atPath:$0.appendingPathComponent("BrandMarks").path) }) == true {
                 precondition(KotaAssets.chatLight != nil && KotaAssets.chatDark != nil && KotaAssets.claude != nil && KotaAssets.gemini != nil)
+                precondition(KotaAssets.openCodeLight != nil && KotaAssets.openCodeDark != nil && KotaAssets.deepSeek != nil)
             }
             precondition(KotaAssets.meter.isTemplate && Bundle.main.url(forResource:"Kota",withExtension:"icns") != nil)
 

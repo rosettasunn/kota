@@ -316,8 +316,7 @@ struct Panel: View {
         let entry = extraAccounts.readings[p]
         return HStack(spacing:spacing) {
             accountLabel(p.title,p == .go ? l("订阅 · 含月额度","Monthly available") : l("按量计费","Pay as you go"),expanded:extraDetail == p) {
-                Image(systemName:p == .go ? "terminal" : "creditcard").font(.system(size:14,weight:.medium))
-                    .foregroundStyle(.secondary)
+                ExtraProviderMark(provider:p)
             } action: {
                 withAnimation(reduceMotion ? nil : .smooth(duration:0.22)) {
                     detail = nil
@@ -618,6 +617,9 @@ enum KotaAssets {
     static let chatDark = brandMark("ChatGPT-dark")
     static let claude = brandMark("Claude-spark")
     static let gemini = brandMark("Gemini-spark")
+    static let openCodeLight = brandMark("OpenCode-light")
+    static let openCodeDark = brandMark("OpenCode-dark")
+    static let deepSeek = brandMark("DeepSeek")
     static let meter: NSImage = {
         let image = read("KotaMeter") ?? NSImage(systemSymbolName:"line.2.horizontal", accessibilityDescription:nil)!
         image.size = NSSize(width:18,height:18)
@@ -641,6 +643,22 @@ struct ProviderMark: View {
             Text(String(vendor.title.prefix(1)))
                 .font(.system(size:10,weight:.semibold,design:.rounded))
                 .foregroundStyle(.primary.opacity(0.76)).frame(width:18,height:18)
+        }
+    }
+}
+
+struct ExtraProviderMark: View {
+    @Environment(\.colorScheme) var appearance
+    let provider: ExtraProvider
+
+    var body: some View {
+        let mark = provider == .go ? (appearance == .dark ? KotaAssets.openCodeDark : KotaAssets.openCodeLight) : KotaAssets.deepSeek
+        if let mark {
+            Image(nsImage:mark).renderingMode(.original).resizable().aspectRatio(contentMode:.fit)
+                .frame(width:provider == .go ? 16 : 20,height:20)
+        } else {
+            Text(provider == .go ? "O" : "D").font(.system(size:10,weight:.semibold,design:.rounded))
+                .foregroundStyle(.secondary).frame(width:18,height:18)
         }
     }
 }
