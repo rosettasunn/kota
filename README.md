@@ -13,6 +13,8 @@ A native macOS menu bar for AI quotas and local token usage. Six quota bars stay
 | Codex | Available 5-hour and weekly windows from signed-in Codex CLI | Local session events, grouped by recorded model ID |
 | Claude Code | Optional official status-line snapshot | Local assistant logs when available |
 | Antigravity | The Gemini Models pool from the signed-in agy CLI | Not collected |
+| OpenCode Go | Optional: shared 5-hour, weekly, and billing-month quota | Not collected |
+| DeepSeek API | Optional: account balance, with granted and topped-up amounts | Not collected |
 | Gemini web and mobile | Not collected | Not collected |
 
 Quota bars represent **remaining subscription usage**, not tokens or billing. Token totals cover **only locally recorded usage**, with today and calendar month based on the computer's local date and time. A dash or “未采集” means no data, not zero. The README screenshots were rendered with synthetic data by a separate developer build.
@@ -33,6 +35,10 @@ The script builds an ad hoc signed local app and runs quota and token tests. Thi
 For optional Claude quota setup, follow [the Claude Code guide](docs/README.zh-CN.md#claude-code-额度可选配置). Kota does not edit other tools' settings. It has no telemetry or background polling; the configured Codex and agy CLIs may contact their own services on refresh. Kota reads local token metadata, stores only derived counts and quota snapshots, and never sends prompts, reads browser cookies, or retains transcript text. See [Privacy](docs/PRIVACY.md).
 
 The code does not assume that Antigravity and Gemini web limits are interchangeable. Kota is independent and is not affiliated with any provider. Provider marks identify the corresponding data sources; they do not imply sponsorship or endorsement.
+
+## Optional API connections
+
+In the panel, open **More APIs** and connect each provider with its own API key. Kota tests the key with the provider’s official read-only endpoint and saves it locally in macOS Keychain. You can disconnect or change the key from the same section. This does not send model prompts or infer token use from money. See [OpenCode Go usage](https://opencode.ai/docs/console/go/#usage) and [DeepSeek balance](https://api-docs.deepseek.com/api/get-user-balance/).
 
 ## Development
 

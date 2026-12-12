@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Add optional OpenCode Go quota and DeepSeek API balance in More APIs.
+- Store explicitly supplied keys in macOS Keychain; use read-only requests.
+
 ## 0.3.2
 
 - The app shows only available account data. Demo data and screenshot rendering are kept out of the regular build.

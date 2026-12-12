@@ -37,6 +37,7 @@ struct Launch {
             precondition(KotaAssets.meter.isTemplate && Bundle.main.url(forResource:"Kota",withExtension:"icns") != nil)
 
             selfTest()
+            try! ExtraReading.test()
         } else if CommandLine.arguments.contains("--probe") {
             for v in Vendor.allCases {
                 let r = loadVendor(v)

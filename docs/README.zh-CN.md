@@ -23,3 +23,7 @@ Kota 是原生 macOS 菜单栏工具。首屏显示 Codex、Claude Code、Antigr
 ```
 
 一次正常的 Claude Code 响应后，再刷新 Kota；未提供额度字段的套餐或会话不显示数值。参考 [Claude Code 状态栏文档](https://code.claude.com/docs/en/statusline)。
+
+## 其他服务
+
+打开弹窗底部「更多接入」，分别填入 OpenCode Go 和 DeepSeek 官方 API 的 Key。OpenCode Go 显示共享的 5 小时、每周和账期月额度；DeepSeek 显示币种、总余额、赠送和充值余额。两者不计入 Token 汇总。验证通过才写入 macOS 本机钥匙串，可随时换 Key 或断开。查询不发送模型请求。

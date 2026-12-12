@@ -80,6 +80,8 @@ struct Panel: View {
     private func l(_ zh: String,_ en: String) -> String { chinese ? zh : en }
     @State var detail: Vendor?
     @State var guide = false
+    @State private var showExtras = false
+    @StateObject private var extraAccounts = ExtraAccounts()
     @State var showTokens: Bool
     init(m: Meter, initialTokens: Bool = false, previewLanguage: String? = nil) {
         self.m = m
@@ -110,6 +112,7 @@ struct Panel: View {
             Divider().opacity(0.56)
             footer.padding(.top,10)
             if guide { instructions.padding(.top,9) }
+            if showExtras { ExtraPanel(accounts:extraAccounts,chinese:chinese,locale:locale).padding(.top,5) }
         }
         // MenuBarExtra owns the only material and corner radius.
         // A nested glass shape would paint a second, differently rounded edge.
@@ -340,6 +343,9 @@ struct Panel: View {
             Spacer()
             Button(guide ? l("收起","Hide sources") : l("数据来源","Sources")) {
                 withAnimation(reduceMotion ? nil : .smooth(duration:0.2)) { guide.toggle() }
+            }
+            Button(showExtras ? l("收起接入","Hide APIs") : l("更多接入","More APIs")) {
+                withAnimation(reduceMotion ? nil : .smooth(duration:0.2)) { showExtras.toggle() }
             }
             languageChoice
             Button { NSApplication.shared.terminate(nil) } label: { Image(systemName:"power").accessibilityLabel(l("退出应用","Quit Kota")) }.help(l("退出应用","Quit Kota"))
