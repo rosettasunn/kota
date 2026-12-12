@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- Align connected providers in one grid. OpenCode Go has a billing-month detail; DeepSeek shows currency rather than a quota bar.
+
 ## 0.4.1
 
 - Keep connected providers together; add any supported provider through Add account.

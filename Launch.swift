@@ -16,11 +16,15 @@ struct Launch {
             if unified {
                 m.demoAccounts = true
                 let b = Band(27, Date().addingTimeInterval(8900))!
-                m.extras.connected = [.go]
+                let both = CommandLine.arguments.contains("--all-accounts")
+                m.extras.connected = both ? [.go,.deepseek] : [.go]
+                if both {
+                    m.extras.readings[.deepseek] = (.funds(available:true,entries:[Funds(currency:"CNY",total:Decimal(string:"78.30")!,grant:8,toppedUp:Decimal(string:"70.30")!)]),Date())
+                }
                 m.extras.readings[.go] = (.go(GoUsage(rolling:b,weekly:b,monthly:b)), Date())
             }
             for (scheme, name, base) in [(ColorScheme.light, "light", Color(red:0.955,green:0.965,blue:0.975)), (.dark, "dark", Color(red:0.104,green:0.122,blue:0.147))] {
-                let plate = Panel(m:m, initialTokens:CommandLine.arguments.contains("--expanded"), previewLanguage:CommandLine.arguments.contains("--english") ? "en" : "zh-Hans",initialConnections:unified)
+                let plate = Panel(m:m, initialTokens:CommandLine.arguments.contains("--expanded"), previewLanguage:CommandLine.arguments.contains("--english") ? "en" : "zh-Hans",initialConnections:unified && !CommandLine.arguments.contains("--all-accounts"),initialExtraDetail:CommandLine.arguments.contains("--show-month") ? .go : nil)
                     .background(base,in:RoundedRectangle(cornerRadius:24))
                     .padding(15).environment(\.colorScheme,scheme)
                 let render = ImageRenderer(content:plate)

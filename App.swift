@@ -107,21 +107,23 @@ struct Panel: View {
     private var locale: Locale { Locale(identifier:chinese ? "zh_Hans" : "en") }
     private func l(_ zh: String,_ en: String) -> String { chinese ? zh : en }
     @State var detail: Vendor?
+    @State private var extraDetail: ExtraProvider?
     @State var guide = false
     @State private var showConnections = false
     @State private var selectedAccount: AccountChoice?
     @State private var copiedStatusLine = false
     @ObservedObject private var extraAccounts: ExtraAccounts
     @State var showTokens: Bool
-    init(m: Meter, initialTokens: Bool = false, previewLanguage: String? = nil, initialConnections: Bool = false) {
+    init(m: Meter, initialTokens: Bool = false, previewLanguage: String? = nil, initialConnections: Bool = false, initialExtraDetail: ExtraProvider? = nil) {
         self.m = m
         self.extraAccounts = m.extras
         self.previewLanguage = previewLanguage
         _showTokens = State(initialValue:initialTokens)
         _showConnections = State(initialValue:initialConnections)
+        _extraDetail = State(initialValue:initialExtraDetail)
     }
     let col: CGFloat = 124
-    let account: CGFloat = 129
+    let account: CGFloat = 148
     let spacing: CGFloat = 14
 
     var body: some View {
@@ -164,7 +166,7 @@ struct Panel: View {
     }
     var connectedAccounts: some View {
         VStack(alignment:.leading,spacing:0) {
-            if !cliConnected.isEmpty {
+            if !cliConnected.isEmpty || apiConnected.contains(.go) {
                 HStack(spacing:spacing) {
                     Text(l("已接入","Connected")).frame(width:account,alignment:.leading)
                     Text(l("5 小时","5 hours")).frame(width:col,alignment:.leading)
@@ -184,11 +186,8 @@ struct Panel: View {
             }
             ForEach(apiConnected) { p in
                 Divider().opacity(0.56)
-                ExtraPanel(accounts:extraAccounts,chinese:chinese,locale:locale,provider:p,setup:false) {
-                    selectedAccount = p == .go ? .go : .deepseek
-                    copiedStatusLine = false
-                    showConnections = true
-                }.padding(.vertical,9)
+                extraRow(p).padding(.vertical,11)
+                if extraDetail == p { extraDetails(p).padding(.bottom,12).transition(.opacity.combined(with:.move(edge:.top))) }
             }
         }
     }
@@ -211,7 +210,7 @@ struct Panel: View {
             }
             if let pick = selectedAccount {
                 if let p = pick.api {
-                    ExtraPanel(accounts:extraAccounts,chinese:chinese,locale:locale,provider:p,setup:true).id(p)
+                    ExtraPanel(accounts:extraAccounts,chinese:chinese,provider:p).id(p)
                 } else if let v = pick.cli {
                     cliSetup(v)
                 }
@@ -283,25 +282,114 @@ struct Panel: View {
     func row(_ v: Vendor) -> some View {
         let q = m.reading(v)
         return HStack(spacing:spacing) {
-            Button {
-                withAnimation(reduceMotion ? nil : .smooth(duration:0.22)) { detail = detail == v ? nil : v }
-            } label: {
-                HStack(spacing:7) {
-                    ProviderMark(vendor: v).frame(width:24,height:26).accessibilityHidden(true)
-                    VStack(alignment:.leading,spacing:3) {
-                        HStack(spacing:4) {
-                            Text(v.title).font(.system(size:12,weight:.semibold))
-                            Image(systemName:detail == v ? "chevron.up" : "chevron.down")
-                                .font(.system(size:7,weight:.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
-                        }
-                        Text(v.source).font(.system(size:9)).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength:0)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).frame(width:account,alignment:.leading).help(l(v.source + " 详情",v.source + " details"))
+            accountLabel(v.title,v.source,expanded:detail == v) {
+                ProviderMark(vendor:v)
+            } action: {
+                withAnimation(reduceMotion ? nil : .smooth(duration:0.22)) {
+                    extraDetail = nil
+                    detail = detail == v ? nil : v
+                }
+            }
             quota(q?.short, q?.time, name:l("5 小时","5 hours"))
             quota(q?.week, q?.time, name:l("每周","Weekly"))
-        }
+        }.frame(minHeight:30)
+    }
+    func accountLabel<Icon:View>(_ title:String,_ subtitle:String,expanded:Bool,
+                                 @ViewBuilder mark:() -> Icon,action:@escaping () -> Void) -> some View {
+        Button(action:action) {
+            HStack(spacing:7) {
+                mark().frame(width:24,height:26).accessibilityHidden(true)
+                VStack(alignment:.leading,spacing:3) {
+                    HStack(spacing:4) {
+                        Text(title).font(.system(size:12,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.92)
+                        Image(systemName:expanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size:7,weight:.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    }
+                    Text(subtitle).font(.system(size:9)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength:0)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain).frame(width:account,alignment:.leading)
+         .help(l(title + " 详情",title + " details"))
+    }
+    private func extraRow(_ p:ExtraProvider) -> some View {
+        let entry = extraAccounts.readings[p]
+        return HStack(spacing:spacing) {
+            accountLabel(p.title,p == .go ? l("订阅 · 含月额度","Monthly available") : l("按量计费","Pay as you go"),expanded:extraDetail == p) {
+                Image(systemName:p == .go ? "terminal" : "creditcard").font(.system(size:14,weight:.medium))
+                    .foregroundStyle(.secondary)
+            } action: {
+                withAnimation(reduceMotion ? nil : .smooth(duration:0.22)) {
+                    detail = nil
+                    extraDetail = extraDetail == p ? nil : p
+                }
+            }
+            if p == .go {
+                if let entry, case let .go(q) = entry.0 {
+                    quota(q.rolling,entry.1,name:l("5 小时","5 hours"))
+                    quota(q.weekly,entry.1,name:l("每周","Weekly"))
+                } else {
+                    quota(nil,nil,name:l("5 小时","5 hours"))
+                    quota(nil,nil,name:l("每周","Weekly"))
+                }
+            } else {
+                balanceSummary(entry)
+            }
+        }.frame(minHeight:30)
+    }
+    private func balanceSummary(_ entry:(ExtraReading,Date)?) -> some View {
+        let amounts: [Funds] = if let entry, case let .funds(_, items) = entry.0 { items } else { [] }
+        let stale = entry.map { Date().timeIntervalSince($0.1) > 900 } ?? false
+        return VStack(alignment:.leading,spacing:4) {
+            HStack(spacing:8) {
+                Text(l("API 可用余额","Available API balance")).font(.system(size:10)).foregroundStyle(.secondary)
+                Spacer(minLength:4)
+                Text(amounts.first.map { currency($0.total,$0.currency) } ?? "—")
+                    .font(.system(size:11,weight:.medium,design:.monospaced)).lineLimit(1)
+            }
+            if amounts.count > 1 || stale {
+                HStack(spacing:4) {
+                    if stale { Text(l("旧数据","Stale")) }
+                    Spacer()
+                    if let second = amounts.dropFirst().first { Text(currency(second.total,second.currency)).monospacedDigit() }
+                }.font(.system(size:9)).foregroundStyle(.secondary)
+            }
+        }.frame(width:2*col+spacing)
+         .accessibilityElement(children:.combine)
+    }
+    private func extraDetails(_ p:ExtraProvider) -> some View {
+        VStack(alignment:.leading,spacing:7) {
+            if let (reading,time) = extraAccounts.readings[p] {
+                switch reading {
+                case let .go(q):
+                    HStack(spacing:spacing) {
+                        Text(l("账单月额度","Billing month")).font(.system(size:10,weight:.medium))
+                            .frame(width:account-31,alignment:.leading)
+                        quota(q.monthly,time,name:l("账单月","Billing month"))
+                        Spacer(minLength:0)
+                    }
+                case let .funds(available,amounts):
+                    ForEach(amounts) { b in
+                        Text(l("赠送","Granted") + " " + currency(b.grant,b.currency) + "  ·  " + l("充值","Paid") + " " + currency(b.toppedUp,b.currency))
+                            .font(.system(size:10)).foregroundStyle(.secondary)
+                    }
+                    if !available { Text(l("当前余额不足以调用 API","Current balance is insufficient for API calls")).font(.system(size:10)).foregroundStyle(.orange) }
+                }
+                Text(l("查询于 ","Checked ") + time.formatted(.dateTime.hour().minute().locale(locale)))
+                    .font(.system(size:9)).foregroundStyle(.secondary)
+            }
+            if let issue = extraAccounts.issues[p] {
+                Text(extraIssueMessage(issue,chinese:chinese)).font(.system(size:10)).foregroundStyle(.orange)
+            }
+            Button(l("管理账号","Manage account")) {
+                selectedAccount = p == .go ? .go : .deepseek
+                copiedStatusLine = false
+                showConnections = true
+            }.font(.system(size:10,weight:.medium)).buttonStyle(.plain)
+        }.padding(.leading,31).padding(.trailing,2)
+    }
+    private func currency(_ value:Decimal,_ code:String) -> String {
+        code + " " + value.formatted(.number.precision(.fractionLength(2)).locale(locale))
     }
     func quota(_ band: Band?, _ time: Date?, name: String) -> some View {
         let expired = band?.reset.map { $0 <= Date() } ?? false

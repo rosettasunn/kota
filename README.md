@@ -38,7 +38,7 @@ The code does not assume that Antigravity and Gemini web limits are interchangea
 
 ## Add an account
 
-In the panel, open **Add account** and choose an available provider. Codex and Antigravity use their local sign-in; Claude Code connects through its status-line snapshot. Connect OpenCode Go and DeepSeek with their own API keys. Kota tests the key with the provider’s official read-only endpoint and saves it locally in macOS Keychain. You can disconnect or change the key from the account’s menu. This does not send model prompts or infer token use from money. See [OpenCode Go usage](https://opencode.ai/docs/console/go/#usage) and [DeepSeek balance](https://api-docs.deepseek.com/api/get-user-balance/).
+In the panel, open **Add account** and choose an available provider. Codex and Antigravity use their local sign-in; Claude Code connects through its status-line snapshot. Connect OpenCode Go and DeepSeek with their own API keys. Kota tests the key with the provider’s official read-only endpoint and saves it locally in macOS Keychain. You can disconnect or change the key from the account’s menu. OpenCode Go’s billing-month meter and DeepSeek’s balance breakdown are in each row’s details. This does not send model prompts or infer token use from money. See [OpenCode Go usage](https://opencode.ai/docs/console/go/#usage) and [DeepSeek balance](https://api-docs.deepseek.com/api/get-user-balance/).
 
 ## Development
 

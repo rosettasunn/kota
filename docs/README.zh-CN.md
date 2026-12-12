@@ -26,4 +26,4 @@ Kota 是原生 macOS 菜单栏工具。首屏把已接入的服务放在一起�
 
 ## 其他服务
 
-打开弹窗底部「接入账号」，从未接入的服务中选择。Codex 和 Antigravity 用本机 CLI 登录，Claude Code 有可复制的状态栏配置；OpenCode Go 和 DeepSeek 则分别验证自己的 API Key。OpenCode Go 显示共享的 5 小时、每周和账期月额度；DeepSeek 显示币种、总余额、赠送和充值余额。两者不计入 Token 汇总。验证通过才写入 macOS 本机钥匙串，可随时换 Key 或断开。查询不发送模型请求。
+打开弹窗底部「接入账号」，从未接入的服务中选择。Codex 和 Antigravity 用本机 CLI 登录，Claude Code 有可复制的状态栏配置；OpenCode Go 和 DeepSeek 则分别验证自己的 API Key。OpenCode Go 的 5 小时和每周额度与其他订阅对齐，点账号名展开账单月；DeepSeek 显示币种和总余额，点开可看赠送和充值余额。两者不计入 Token 汇总。验证通过才写入 macOS 本机钥匙串，可随时换 Key 或断开。查询不发送模型请求。
